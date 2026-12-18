@@ -1,0 +1,129 @@
+---
+title: "Replicating Ratkovic and Eng (2010)"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Replicating Ratkovic and Eng (2010)}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4,
+  out.width = "100%"
+)
+```
+
+This page compares jumpR with Tables 1 and 2 of Ratkovic and Eng (2010). jumpR selects the same breaks as the paper in all four series. It matches the BIC values in Table 2 but not those in Table 1, which the authors' own code no longer reproduces either.
+
+```{r library}
+library(jumpR)
+```
+
+## Congress (Table 2)
+
+The paper analyzes the median DW-NOMINATE score for the whole House, for Democrats, and for non-Democrats.
+
+```{r congress}
+series <- c(
+  "Whole House" = "all", "Democrats" = "democrat",
+  "Non-Democrats" = "non_democrat"
+)
+published <- list(
+  c(23.79, 22.31, 21.58, 23.11, 26.87, 29.74),
+  c(14.92, 14.59, 17.53, 19.87),
+  c(20.90, 19.67, 22.79, 25.05)
+)
+
+fits <- lapply(series, function(column) {
+  jump_spline(nominate_median$year, nominate_median[[column]])
+})
+
+table2 <- Map(function(name, fit, bic) {
+  path <- fit$path[seq_along(bic), ]
+  data.frame(
+    series = name, jumps = path$jumps, break_added = path$break_added,
+    jumpR = path$bic, paper = bic, selected = path$jumps == fit$n_jumps
+  )
+}, names(series), fits, published)
+table2 <- do.call(rbind, table2)
+knitr::kable(table2, digits = 2, row.names = FALSE)
+```
+
+The largest difference in BIC is `r format(max(abs(table2$jumpR - table2$paper)), digits = 1)`. The table marks the selected model for each series, and its breaks are the ones with an asterisk in the paper.
+
+Two things about the dates need explaining:
+
+- **Party series:** the paper labels these breaks two years earlier than `nominate_median$year`. The Democratic break at 1932 is 1930-1932 in the paper, and the non-Democratic break at 1820 is 1818-1820.
+- **Two breaks that were not selected:** the last row for the whole House is 1860-1862 in the paper and 1918 here. The last row for Democrats is 1954-1956 in the paper and 1976 here. The authors' code gives the same breaks as jumpR and BIC values that match the printed ones, so the difference appears to lie in the dates printed in the table.
+
+```{r congress-plot, fig.alt = "House medians with a fitted curve that breaks in 1874 and 1910."}
+plot(fits[["Whole House"]], xlab = "Year", ylab = "Median DW-NOMINATE")
+```
+
+## Bush approval (Table 1)
+
+```{r bush}
+polls <- subset(bush_poll, !is.na(approve))
+set.seed(1)
+bush <- jump_spline(polls$enddate, polls$approve)
+summary(bush)
+```
+
+The two selected dates are the published ones: September 12, 2001, the day after the attacks, and March 20, 2003, when the Iraq War began.
+
+```{r bush-plot, fig.alt = "Bush approval polls with a fitted curve that jumps in September 2001 and March 2003."}
+plot(bush, xlab = "Date", ylab = "Approval (%)")
+```
+
+The BIC values do not match. The paper reports 78.05, 68.62, 60.78, 63.67, 72.17, and 78.12 for zero to five jumps. The knots are a random draw, and the paper does not record which draw it used. The table below shows the authors' code on five draws of 200 knots, changed only so that it runs on version 3.0.0 of the gss package. These runs take about 33 seconds each, so the numbers are stored rather than computed here.
+
+| Draw | 0 jumps | 1 jump | 2 jumps | 3 jumps | 4 jumps | Selected |
+|-----:|--------:|-------:|--------:|--------:|--------:|---------:|
+| 1 | 130.31 | 84.09 | 63.89 | 64.96 | 66.92 | 2 |
+| 2 | 1099.75 | 83.91 | 62.67 | 64.98 | 66.57 | 2 |
+| 3 | 132.92 | 86.28 | 65.50 | 65.83 | 67.46 | 2 |
+| 4 | 133.56 | 103.77 | 64.89 | 65.93 | 68.22 | 2 |
+| 5 | 227.00 | 84.89 | 71.43 | 65.02 | 67.58 | 3 |
+
+In every draw, the first two breaks are the published ones. The large swings in the first column come mostly from rounding error. Many polls end on the same day or a day apart, so the knots lie close together and the matrix gss works with is nearly singular. With the same five draws, jumpR's own solver selects two jumps every time.
+
+To run the authors' method through gss yourself, set the engine:
+
+```{r gss, eval = FALSE}
+jump_spline(polls$enddate, polls$approve, engine = "gss")
+```
+
+## Two jumps or three?
+
+The choice of two jumps for the Bush series is a close call. If every poll is a knot, there is no random draw, and the BIC slightly prefers three jumps: 63.25, against 63.63 for two. The third break is September 20, 2001, the day of Bush's address to Congress. That fit takes a minute or so:
+
+```{r all-knots, eval = FALSE}
+jump_spline(polls$enddate, polls$approve, nbasis = nrow(polls))
+```
+
+## Breaks can be one position early
+
+The authors' rule does not always put the break on the first observation after the jump. This simulation draws 100 series of 120 observations, each with a jump of size 2 at position 70.
+
+```{r early}
+one_series <- function(i) {
+  x <- 1:120
+  y <- sin(x / 20) + 2 * (x >= 70) + rnorm(120, sd = 0.3)
+  fit <- jump_spline(x, y, max_jumps = 1)
+  jump <- coef(fit, n_jumps = 1)
+  data.frame(position = jump$at, size = jump$size)
+}
+set.seed(123)
+draws <- do.call(rbind, lapply(1:100, one_series))
+table(draws$position)
+aggregate(size ~ position, data = draws, FUN = mean)
+```
+
+The break is exact in `r sum(draws$position == 70)` series and one position early in `r sum(draws$position == 69)`. When it is early, the jump looks smaller than it is, because one observation from before the jump is counted as coming after it. jumpR keeps the authors' rule so that its results match theirs. If you know the exact location, pass it as `known`.
+
+## Reference
+
+Ratkovic, Marc T., and Kevin H. Eng. 2010. "Finding Jumps in Otherwise Smooth Curves: Identifying Critical Events in Political Processes." *Political Analysis* 18 (1): 57-77. <https://doi.org/10.1093/pan/mpp032>
+
+The data come from the authors' replication archive, <https://doi.org/10.7910/DVN/23151>.

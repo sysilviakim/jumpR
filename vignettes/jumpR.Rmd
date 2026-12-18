@@ -1,0 +1,104 @@
+---
+title: "Getting started with jumpR"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with jumpR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4,
+  out.width = "100%"
+)
+```
+
+An ordinary smoothing spline blurs sudden changes, because it assumes the curve has none. `jump_spline()` fits a smooth curve that may break at a few points, and it estimates where those points are. The method is the sequential segmentation spline of Ratkovic and Eng (2010):
+
+1. Fit a cubic smoothing spline.
+2. Find the most likely break in the residuals.
+3. Add that break to the model as a jump, and refit.
+4. Repeat, then keep the number of jumps with the lowest modified Bayesian Information Criterion (BIC).
+
+## Fit a series
+
+`nominate_median` holds the median DW-NOMINATE score of the U.S. House in each of the first 109 Congresses. Higher scores are more conservative.
+
+```{r fit}
+library(jumpR)
+
+house <- jump_spline(nominate_median$year, nominate_median$all)
+house
+```
+
+The BIC selects two jumps, in 1874 and 1910. Both sizes are negative, so the median moved to the left each time. The first argument can be numeric, `Date`, or `POSIXct`, and it does not have to be sorted.
+
+`summary()` adds the models that were compared, one row for each number of jumps:
+
+```{r summary}
+summary(house)
+```
+
+The breaks are listed in the order they were added. The lowest BIC is in the row with two jumps.
+
+## Plot the curve
+
+```{r plot, fig.alt = "House medians with a fitted curve that breaks in 1874 and 1910."}
+plot(house, xlab = "Year", ylab = "Median DW-NOMINATE")
+```
+
+`compare` adds panels for two smoothers that have no jumps: a smoothing spline and a local level model.
+
+```{r compare, fig.height = 6, fig.alt = "The jump spline beside a smoothing spline and a local level model."}
+plot(house,
+  compare = c("spline", "level"), xlab = "Year", ylab = "Median DW-NOMINATE"
+)
+```
+
+## Use the results
+
+`coef()` returns the jumps as a data frame. `fitted()`, `residuals()`, and `predict()` work as they do for other models.
+
+```{r methods}
+coef(house)
+predict(house, c(1908, 1910))
+```
+
+These functions take `n_jumps` if you want a model other than the one the BIC selects:
+
+```{r override}
+coef(house, n_jumps = 3)
+```
+
+No standard errors are reported. The breaks are chosen from the same data that estimate the jump sizes, so conventional standard errors would be too small.
+
+## Add a break you already know
+
+Pass it as `known`. A known break is in every model and does not count toward `max_jumps`.
+
+```{r known}
+jump_spline(nominate_median$year, nominate_median$all, known = 1910)
+```
+
+## Check the random knots
+
+With more than 200 observations, the spline uses a random subset of 200 as knots, so the result can depend on the draw. Set a seed to make it reproducible, and refit over new draws with `knot_stability()`. Here the data are 1,533 approval polls for George W. Bush.
+
+```{r stability}
+polls <- subset(bush_poll, !is.na(approve))
+set.seed(1)
+bush <- jump_spline(polls$enddate, polls$approve)
+bush
+knot_stability(bush, draws = 3)
+```
+
+`share` is the proportion of draws that select each number of jumps, or each break. Three draws keep this page quick to build. Use 20 or more in real work.
+
+## Read the break dates loosely
+
+The rule that places a break is often one observation early, so treat each location as accurate to about one position. `vignette("replication", package = "jumpR")` shows how often this happens, and compares jumpR with the published results.
+
+## Reference
+
+Ratkovic, Marc T., and Kevin H. Eng. 2010. "Finding Jumps in Otherwise Smooth Curves: Identifying Critical Events in Political Processes." *Political Analysis* 18 (1): 57-77. <https://doi.org/10.1093/pan/mpp032>
