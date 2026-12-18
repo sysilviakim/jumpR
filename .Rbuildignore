@@ -4,3 +4,10 @@
 ^\.Rproj\.user$
 ^\.Rprofile$
 ^data-raw$
+^reports$
+^.*\.pdf$
+^cran-comments\.md$
+^CRAN-SUBMISSION$
+^\.github$
+^doc$
+^Meta$
