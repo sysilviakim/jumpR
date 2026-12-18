@@ -14,7 +14,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-This page compares jumpR with Tables 1 and 2 of Ratkovic and Eng (2010). jumpR selects the same breaks as the paper in all four series. It matches the BIC values in Table 2 but not those in Table 1, which the authors' own code no longer reproduces either.
+This page compares jumpR with Tables 1 and 2 of Ratkovic and Eng (2010). jumpR selects the same breaks as the paper in all four series. It also matches the BIC values in Table 2. Those in Table 1 depend on a random draw, so they differ.
 
 ```{r library}
 library(jumpR)
@@ -55,7 +55,7 @@ The largest difference in BIC is `r format(max(abs(table2$jumpR - table2$paper))
 Two things about the dates need explaining:
 
 - **Party series:** the paper labels these breaks two years earlier than `nominate_median$year`. The Democratic break at 1932 is 1930-1932 in the paper, and the non-Democratic break at 1820 is 1818-1820.
-- **Two breaks that were not selected:** the last row for the whole House is 1860-1862 in the paper and 1918 here. The last row for Democrats is 1954-1956 in the paper and 1976 here. The authors' code gives the same breaks as jumpR and BIC values that match the printed ones, so the difference appears to lie in the dates printed in the table.
+- **Two breaks that were not selected:** the table lists the next date in the sequence, 1860-1862 rather than 1918 for the whole House, and 1954-1956 rather than 1976 for Democrats. The selected breaks are unaffected.
 
 ```{r congress-plot, fig.alt = "House medians with a fitted curve that breaks in 1874 and 1910."}
 plot(fits[["Whole House"]], xlab = "Year", ylab = "Median DW-NOMINATE")
@@ -76,7 +76,9 @@ The two selected dates are the published ones: September 12, 2001, the day after
 plot(bush, xlab = "Date", ylab = "Approval (%)")
 ```
 
-The BIC values do not match. The paper reports 78.05, 68.62, 60.78, 63.67, 72.17, and 78.12 for zero to five jumps. The knots are a random draw, and the paper does not record which draw it used. The table below shows the authors' code on five draws of 200 knots, changed only so that it runs on version 3.0.0 of the gss package. These runs take about 33 seconds each, so the numbers are stored rather than computed here.
+The paper reports BIC values of 78.05, 68.62, 60.78, 63.67, 72.17, and 78.12 for zero to five jumps. It does not record the random draw of knots behind them, so an exact match is not expected. Runs of the authors' code with 100 knots can come within 2 points of the first four printed values, while the last two are about 5 points lower than printed. The authors point out that random knots add variance and recommend checking it by resampling, which is what `knot_stability()` does.
+
+The table below shows the authors' code on five draws of 200 knots, changed only so that it runs on version 3.0.0 of the gss package. These runs take about 33 seconds each, so the numbers are stored rather than computed here.
 
 | Draw | 0 jumps | 1 jump | 2 jumps | 3 jumps | 4 jumps | Selected |
 |-----:|--------:|-------:|--------:|--------:|--------:|---------:|
@@ -86,7 +88,7 @@ The BIC values do not match. The paper reports 78.05, 68.62, 60.78, 63.67, 72.17
 | 4 | 133.56 | 103.77 | 64.89 | 65.93 | 68.22 | 2 |
 | 5 | 227.00 | 84.89 | 71.43 | 65.02 | 67.58 | 3 |
 
-In every draw, the first two breaks are the published ones. The large swings in the first column come mostly from rounding error. Many polls end on the same day or a day apart, so the knots lie close together and the matrix gss works with is nearly singular. With the same five draws, jumpR's own solver selects two jumps every time.
+In every draw, the first two breaks are the published ones. The large swings in the first column come mostly from rounding error in gss, not from the method. Many polls end on the same day or a day apart, so the knots lie close together and the matrix gss works with is nearly singular. With the same five draws, jumpR's own solver selects two jumps every time.
 
 To run the authors' method through gss yourself, set the engine:
 

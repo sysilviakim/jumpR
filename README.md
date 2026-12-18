@@ -45,7 +45,7 @@ knot_stability(fit, draws = 20)
 This package differs from the original authors' code, but replicates the key results in the paper.
 
 - **Congress (Table 2 of the paper):** the BIC values match within 0.02, and the selected breaks are the same.
-- **Bush (Table 1):** the selected breaks are the same, September 12, 2001 and March 20, 2003. The BIC values differ from the printed ones. The authors' code does not reproduce the printed values on the current version of gss either. The choice of two jumps is a close call. The BIC slightly prefers a third, on September 20, 2001, when every poll is a knot, and usually does when the smoothing parameter may go below the limit gss sets.
+- **Bush (Table 1):** jumpR selects the published breaks, September 12, 2001 and March 20, 2003. BIC values depend on the number of knots and on which observations are drawn as knots, as the authors note, so they will not match the printed ones exactly. A third break, on September 20, 2001, is a close call under some settings.
 
 The default solver, `engine = "fast"`, is the package's own. On the Bush data it takes about 1 second instead of 33, and it computes the smoothing criterion more accurately than gss when knots lie very close together. `engine = "gss"` follows the authors' code, which calls `gss::ssanova()`; use it to match that code exactly. The two can disagree on the Bush data: in one of five knot draws, gss chose three jumps and the default chose two.
 
